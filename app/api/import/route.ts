@@ -1,0 +1,93 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { DiscoveryResult } from '@/lib/types';
+import { db } from '@/lib/firebase-admin';
+
+export async function POST(req: NextRequest) {
+  try {
+    const result: DiscoveryResult = await req.json();
+    const { context, clubs, matches, stadiums } = result;
+    const batch = db.batch();
+
+    // 1. Competition document
+    const competitionId = `${context.countryCode.toLowerCase()}-${context.association.toLowerCase().replace(/\s+/g, '-')}-${context.competition.toLowerCase().replace(/\s+/g, '-')}`;
+    const competitionRef = db.collection('competitions').doc(competitionId);
+    batch.set(competitionRef, {
+      name: context.competition,
+      association: context.association,
+      federation: context.federation,
+      country: context.country,
+      countryCode: context.countryCode,
+      season: context.season,
+      totalClubs: clubs.length,
+      totalMatches: matches.length,
+      status: 'active',
+      createdAt: new Date(),
+      source: 'auto-discovery',
+    });
+
+    // 2. Club documents
+    const clubIds: Record<string, string> = {};
+    for (const club of clubs) {
+      const clubId = `${context.countryCode.toLowerCase()}-${club.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')}`;
+      clubIds[club.name] = clubId;
+      const clubRef = db.collection('clubs').doc(clubId);
+      batch.set(clubRef, {
+        name: club.name,
+        city: club.city ?? null,
+        country: context.country,
+        countryCode: context.countryCode,
+        association: context.association,
+        stadium: club.stadium ?? null,
+        competitions: [competitionId],
+        discoveryConfidence: club.confidence,
+        discoverySources: club.sources,
+        createdAt: new Date(),
+        source: 'auto-discovery',
+      }, { merge: true });
+    }
+
+    // 3. Stadium documents
+    for (const stadium of stadiums) {
+      const stadiumId = stadium.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+      const stadiumRef = db.collection('stadiums').doc(stadiumId);
+      batch.set(stadiumRef, {
+        name: stadium,
+        country: context.country,
+        countryCode: context.countryCode,
+        createdAt: new Date(),
+        source: 'auto-discovery',
+      }, { merge: true });
+    }
+
+    // 4. Match documents
+    for (let i = 0; i < matches.length; i++) {
+      const match = matches[i];
+      const matchRef = db.collection('matches').doc();
+      batch.set(matchRef, {
+        competitionId,
+        homeClubId: clubIds[match.homeTeam] ?? null,
+        homeClubName: match.homeTeam,
+        awayClubId: clubIds[match.awayTeam] ?? null,
+        awayClubName: match.awayTeam,
+        round: match.round ?? null,
+        scheduledAt: match.date ? new Date(match.date) : null,
+        score: match.score ?? null,
+        status: match.score ? 'finished' : 'scheduled',
+        source: 'auto-discovery',
+      });
+    }
+
+    await batch.commit();
+
+    return NextResponse.json({
+      success: true,
+      competitionId,
+      clubsImported: clubs.length,
+      matchesImported: matches.length,
+      stadiumsImported: stadiums.length,
+    });
+  } catch (err) {
+    console.error('Import error:', err);
+    return NextResponse.json({ error: 'Import failed' }, { status: 500 });
+  }
+}
