@@ -54,3 +54,53 @@ export interface CountryPack {
   healthScore: number;
   lastUpdate: string;
 }
+
+export type EntityStatus =
+  | 'draft'
+  | 'discovered'
+  | 'mapped'
+  | 'verified'
+  | 'published'
+  | 'needs_review'
+  | 'duplicate'
+  | 'archived';
+
+export type ViewType =
+  | 'dashboard'
+  | 'mapping'
+  | 'discovery'
+  | 'countries'
+  | 'knowledge'
+  | 'quality'
+  | 'map'
+  | 'analytics'
+  | 'settings';
+
+export interface GlobalStats {
+  countries: number;
+  federations: number;
+  associations: number;
+  competitions: number;
+  clubs: number;
+  stadiums: number;
+  contacts: number;
+  verifiedRecords: number;
+  pendingReviews: number;
+  healthIndex: number;
+}
+
+export interface ActivityItem {
+  id: string;
+  country: string;
+  flag: string;
+  action: string;
+  time: string;
+  type: 'added' | 'verified' | 'warning' | 'error';
+}
+
+export interface AgentStatus {
+  id: string;
+  name: string;
+  status: 'ready' | 'running' | 'completed' | 'failed' | 'needs_review';
+  progress?: number;
+}

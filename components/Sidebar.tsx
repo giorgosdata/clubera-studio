@@ -1,0 +1,163 @@
+'use client';
+
+import { ViewType } from '@/lib/types';
+
+interface SidebarProps {
+  currentView: ViewType;
+  onViewChange: (v: ViewType) => void;
+}
+
+interface NavItem {
+  view: ViewType;
+  label: string;
+  icon: React.ReactNode;
+}
+
+function IconGrid() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1" y="1" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="9" y="1" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="1" y="9" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="9" y="9" width="6" height="6" rx="1" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function IconMapPin() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 1C5.79 1 4 2.79 4 5c0 3.25 4 9 4 9s4-5.75 4-9c0-2.21-1.79-4-4-4z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <circle cx="8" cy="5" r="1.5" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function IconSparkles() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 1l1.5 4.5L14 7l-4.5 1.5L8 13l-1.5-4.5L2 7l4.5-1.5L8 1z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+      <path d="M13 1l.5 1.5L15 3l-1.5.5L13 5l-.5-1.5L11 3l1.5-.5L13 1z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IconFlag() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M3 2v12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M3 2h9l-2.5 3.5L12 9H3V2z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function IconBrain() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="5" cy="5" r="1.5" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="11" cy="5" r="1.5" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="5" cy="11" r="1.5" stroke="currentColor" strokeWidth="1.3" />
+      <circle cx="11" cy="11" r="1.5" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M6.5 5h3M5 6.5v3M11 6.5v3M6.5 11h3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IconShieldCheck() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 1L2 3.5v4C2 11 5 13.5 8 15c3-1.5 6-4 6-7.5v-4L8 1z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M5.5 8l2 2 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function IconGlobe() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M1.5 8h13M8 1.5C6.5 4 5.5 6 5.5 8s1 4 2.5 6.5M8 1.5C9.5 4 10.5 6 10.5 8s-1 4-2.5 6.5" stroke="currentColor" strokeWidth="1.3" />
+    </svg>
+  );
+}
+
+function IconBarChart() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2" y="9" width="3" height="5" rx="0.5" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="6.5" y="5" width="3" height="9" rx="0.5" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="11" y="2" width="3" height="12" rx="0.5" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function IconGear() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="8" cy="8" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.41 1.41M11.54 11.54l1.41 1.41M3.05 12.95l1.41-1.41M11.54 4.46l1.41-1.41" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { view: 'dashboard', label: 'Dashboard', icon: <IconGrid /> },
+  { view: 'mapping', label: 'Mapping Studio', icon: <IconMapPin /> },
+  { view: 'discovery', label: 'AI Discovery', icon: <IconSparkles /> },
+  { view: 'countries', label: 'Country Packs', icon: <IconFlag /> },
+  { view: 'knowledge', label: 'Knowledge Engine', icon: <IconBrain /> },
+  { view: 'quality', label: 'Quality Center', icon: <IconShieldCheck /> },
+  { view: 'map', label: 'Global Map', icon: <IconGlobe /> },
+  { view: 'analytics', label: 'Analytics', icon: <IconBarChart /> },
+  { view: 'settings', label: 'Settings', icon: <IconGear /> },
+];
+
+export default function Sidebar({ currentView, onViewChange }: SidebarProps) {
+  return (
+    <aside
+      className="flex flex-col shrink-0 border-r border-white/5 bg-[#070d1a]"
+      style={{ width: 240, minHeight: '100vh' }}
+    >
+      {/* Logo */}
+      <div className="flex items-center gap-3 px-5 py-5 border-b border-white/5">
+        <div
+          className="flex items-center justify-center rounded-lg bg-[#22c55e] text-black font-black text-lg"
+          style={{ width: 36, height: 36, lineHeight: 1 }}
+        >
+          C
+        </div>
+        <div>
+          <div className="text-white font-bold text-sm leading-tight">Clubera Studio</div>
+          <div className="text-white/30 text-[10px] leading-tight mt-0.5">Football Knowledge Engine</div>
+        </div>
+      </div>
+
+      {/* Nav */}
+      <nav className="flex-1 px-2 py-4 flex flex-col gap-0.5">
+        {NAV_ITEMS.map(({ view, label, icon }) => {
+          const isActive = currentView === view;
+          return (
+            <button
+              key={view}
+              onClick={() => onViewChange(view)}
+              className={[
+                'flex items-center gap-3 w-full px-3 py-2 rounded-md text-sm transition-colors text-left',
+                isActive
+                  ? 'bg-white/5 text-white border-l-2 border-[#22c55e] pl-[10px]'
+                  : 'text-white/40 hover:text-white/70 hover:bg-white/5 border-l-2 border-transparent pl-[10px]',
+              ].join(' ')}
+            >
+              <span className="shrink-0">{icon}</span>
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Version */}
+      <div className="px-5 py-4 border-t border-white/5">
+        <span className="text-white/20 text-[10px]">v1.0 MVP</span>
+      </div>
+    </aside>
+  );
+}
