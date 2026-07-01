@@ -11,6 +11,7 @@ import KnowledgeEngine from '@/components/KnowledgeEngine';
 import QualityCenter from '@/components/QualityCenter';
 import GlobalMap from '@/components/GlobalMap';
 import AnalyticsDashboard from '@/components/AnalyticsDashboard';
+import SettingsPage from '@/components/SettingsPage';
 
 const VIEW_META: Record<ViewType, { title: string; subtitle: string }> = {
   dashboard: {
@@ -84,11 +85,7 @@ export default function Page() {
       case 'analytics':
         return <AnalyticsDashboard />;
       case 'settings':
-        return (
-          <div className="flex items-center justify-center h-64 text-white/30 text-sm">
-            Settings coming soon
-          </div>
-        );
+        return <SettingsPage />;
       default:
         return null;
     }
