@@ -22,7 +22,8 @@ export async function GET() {
       return NextResponse.json({ items: [] });
     }
 
-    const items: ActivityItem[] = snapshot.docs.map((doc) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const items: ActivityItem[] = snapshot.docs.map((doc: any) => {
       const data = doc.data();
       const createdAt =
         data.createdAt?.toDate?.()?.toISOString?.() ??

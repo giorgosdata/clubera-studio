@@ -1,10 +1,15 @@
 import * as admin from 'firebase-admin';
-import serviceAccount from '../firebase-service-account.json';
 
 if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
-  });
+  const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT
+    ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)
+    : (() => { try { return require('../firebase-service-account.json'); } catch { return null; } })();
+
+  if (serviceAccount) {
+    admin.initializeApp({
+      credential: admin.credential.cert(serviceAccount as admin.ServiceAccount),
+    });
+  }
 }
 
-export const db = admin.firestore();
+export const db = admin.apps.length ? admin.firestore() : null as any;

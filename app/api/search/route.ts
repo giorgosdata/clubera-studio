@@ -36,8 +36,8 @@ export async function GET(req: NextRequest) {
           .where('name', '<=', q + SENTINEL)
           .limit(10)
           .get()
-          .then((snap) => {
-            snap.forEach((doc) => {
+          .then((snap: any) => {
+            snap.forEach((doc: any) => {
               const data = doc.data();
               results.push({
                 id: doc.id,
@@ -63,8 +63,8 @@ export async function GET(req: NextRequest) {
           .where('name', '<=', q + SENTINEL)
           .limit(10)
           .get()
-          .then((snap) => {
-            snap.forEach((doc) => {
+          .then((snap: any) => {
+            snap.forEach((doc: any) => {
               const data = doc.data();
               results.push({
                 id: doc.id,

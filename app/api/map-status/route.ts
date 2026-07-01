@@ -6,7 +6,7 @@ export async function GET() {
     const snapshot = await db.collection('clubs').select('countryCode').limit(1000).get();
 
     const codes = new Set<string>();
-    snapshot.forEach((doc) => {
+    snapshot.forEach((doc: any) => {
       const code = doc.data().countryCode;
       if (code) codes.add(code);
     });

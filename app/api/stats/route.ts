@@ -41,7 +41,7 @@ export async function GET() {
     try {
       const clubDocs = await db.collection('clubs').select('countryCode').get();
       const codes = new Set<string>();
-      clubDocs.forEach((doc) => {
+      clubDocs.forEach((doc: any) => {
         const code = doc.data().countryCode;
         if (code) codes.add(code);
       });
