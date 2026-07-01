@@ -1,35 +1,14 @@
 'use client';
+import { useEffect, useState } from 'react';
 import { COUNTRIES } from '@/lib/data';
 
-type MapStatus = 'completed' | 'in_progress' | 'low_quality' | 'not_started';
+// ── Types ────────────────────────────────────────────────────────────────────
 
-const COMPLETED_CODES = new Set([
-  'DE', 'FR', 'IT', 'ES', 'PT', 'NL', 'BE', 'AT', 'CH',
-  'BR', 'AR', 'MX', 'JP', 'AU', 'ZA', 'EG', 'NG', 'GR',
-  'ENG', 'SE', 'NO', 'PL',
-]);
-
-const IN_PROGRESS_CODES = new Set([
-  'TR', 'RO', 'CZ', 'HU', 'RS', 'UA', 'RU',
-  'CO', 'CL', 'PE', 'US', 'CA', 'CN', 'IN', 'KR', 'MA', 'DZ',
-]);
-
-const LOW_QUALITY_CODES = new Set([
-  'AL', 'MK', 'ME', 'BA', 'XK', 'BY', 'GE', 'AM', 'AZ',
-]);
-
-function getStatus(code: string): MapStatus {
-  if (COMPLETED_CODES.has(code)) return 'completed';
-  if (IN_PROGRESS_CODES.has(code)) return 'in_progress';
-  if (LOW_QUALITY_CODES.has(code)) return 'low_quality';
-  return 'not_started';
-}
+type MapStatus = 'in_progress' | 'not_started';
 
 const STATUS_STYLE: Record<MapStatus, { bg: string; border: string; text: string }> = {
-  completed:   { bg: 'bg-green-900/40',  border: 'border-green-500/40',  text: 'text-green-300' },
   in_progress: { bg: 'bg-yellow-900/40', border: 'border-yellow-500/40', text: 'text-yellow-300' },
-  low_quality: { bg: 'bg-red-900/40',    border: 'border-red-500/40',    text: 'text-red-300' },
-  not_started: { bg: 'bg-white/5',       border: 'border-white/10',      text: 'text-gray-500' },
+  not_started: { bg: 'bg-white/5',       border: 'border-white/10',      text: 'text-gray-500'   },
 };
 
 const CONFEDERATIONS = ['UEFA', 'CAF', 'AFC', 'CONMEBOL', 'CONCACAF', 'OFC'] as const;
@@ -41,8 +20,17 @@ interface CountryEntry {
   confederation: string;
 }
 
-function CountryCard({ country, onClick }: { country: CountryEntry; onClick: () => void }) {
-  const status = getStatus(country.code);
+// ── Country Card ─────────────────────────────────────────────────────────────
+
+function CountryCard({
+  country,
+  status,
+  onClick,
+}: {
+  country: CountryEntry;
+  status: MapStatus;
+  onClick: () => void;
+}) {
   const style = STATUS_STYLE[status];
   return (
     <button
@@ -58,30 +46,52 @@ function CountryCard({ country, onClick }: { country: CountryEntry; onClick: () 
   );
 }
 
+// ── Main Component ────────────────────────────────────────────────────────────
+
 export default function GlobalMap() {
   const countryList = COUNTRIES as CountryEntry[];
+  const [countriesWithData, setCountriesWithData] = useState<Set<string>>(new Set());
+  const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    fetch('/api/map-status')
+      .then(r => r.json())
+      .then(data => {
+        setCountriesWithData(new Set(data.countriesWithData ?? []));
+      })
+      .catch(() => {
+        setCountriesWithData(new Set());
+      })
+      .finally(() => setLoading(false));
+  }, []);
+
+  const getStatus = (code: string): MapStatus =>
+    countriesWithData.has(code) ? 'in_progress' : 'not_started';
+
+  const withDataCount = countriesWithData.size;
   const total = countryList.length;
-  const completedCount = countryList.filter(c => getStatus(c.code) === 'completed').length;
-  const inProgressCount = countryList.filter(c => getStatus(c.code) === 'in_progress').length;
-  const lowQualityCount = countryList.filter(c => getStatus(c.code) === 'low_quality').length;
-  const notStartedCount = total - completedCount - inProgressCount - lowQualityCount;
 
   const byConfederation: Record<string, CountryEntry[]> = {};
   for (const conf of CONFEDERATIONS) {
     byConfederation[conf] = countryList.filter(c => c.confederation === conf);
   }
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-48 text-white/30 text-sm">
+        Loading map...
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-5">
-      {/* Legend + stats */}
+      {/* Legend + summary */}
       <div className="flex items-center justify-between bg-[#111837] rounded-xl px-4 py-3 border border-white/10 flex-wrap gap-3">
         <div className="flex items-center gap-4 text-sm">
           {([
-            ['bg-green-500',  `${completedCount} Completed`],
-            ['bg-yellow-500', `${inProgressCount} In Progress`],
-            ['bg-red-500',    `${lowQualityCount} Low Quality`],
-            ['bg-gray-600',   `${notStartedCount} Not Started`],
+            ['bg-yellow-500', `${withDataCount} Has Data`],
+            ['bg-gray-600',   `${total - withDataCount} Not Started`],
           ] as [string, string][]).map(([dot, label]) => (
             <span key={label} className="flex items-center gap-1.5 text-gray-300">
               <span className={`h-2 w-2 rounded-full ${dot}`} />
@@ -89,15 +99,17 @@ export default function GlobalMap() {
             </span>
           ))}
         </div>
-        <span className="text-xs text-gray-500">{total} countries total</span>
+        <span className="text-xs text-gray-500">
+          {withDataCount} countries with data · {total - withDataCount} not started
+        </span>
       </div>
 
       {/* Confederation grids */}
       <div className="flex flex-col gap-6">
-        {CONFEDERATIONS.map((conf) => {
+        {CONFEDERATIONS.map(conf => {
           const countries = byConfederation[conf] ?? [];
           if (countries.length === 0) return null;
-          const confCompleted = countries.filter(c => getStatus(c.code) === 'completed').length;
+          const confWithData = countries.filter(c => countriesWithData.has(c.code)).length;
           return (
             <div key={conf} className="bg-[#111837] rounded-xl border border-white/10 p-4">
               <div className="flex items-center justify-between mb-3">
@@ -106,14 +118,15 @@ export default function GlobalMap() {
                   <span className="text-xs text-gray-500">({countries.length} members)</span>
                 </div>
                 <span className="text-xs text-gray-400">
-                  {confCompleted}/{countries.length} completed
+                  {confWithData}/{countries.length} with data
                 </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {countries.map((country) => (
+                {countries.map(country => (
                   <CountryCard
                     key={country.code}
                     country={country}
+                    status={getStatus(country.code)}
                     onClick={() => console.log('Country selected:', country.code, country.name)}
                   />
                 ))}

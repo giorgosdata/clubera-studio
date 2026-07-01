@@ -79,6 +79,22 @@ export async function POST(req: NextRequest) {
 
     await batch.commit();
 
+    // Write activity log
+    try {
+      const activityRef = db.collection('activity_log').doc();
+      await activityRef.set({
+        country: context.country,
+        countryCode: context.countryCode,
+        action: `${clubs.length} clubs imported for ${context.competition}`,
+        type: 'added',
+        createdAt: new Date(),
+        competitionId,
+        clubsCount: clubs.length,
+      });
+    } catch (e) {
+      // non-critical, don't fail the import
+    }
+
     return NextResponse.json({
       success: true,
       competitionId,
