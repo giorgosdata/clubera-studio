@@ -12,6 +12,7 @@ import QualityCenter from '@/components/QualityCenter';
 import GlobalMap from '@/components/GlobalMap';
 import AnalyticsDashboard from '@/components/AnalyticsDashboard';
 import SettingsPage from '@/components/SettingsPage';
+import SearchModal from '@/components/SearchModal';
 
 const VIEW_META: Record<ViewType, { title: string; subtitle: string }> = {
   dashboard: {
@@ -63,6 +64,7 @@ function SearchIcon() {
 
 export default function Page() {
   const [view, setView] = useState<ViewType>('dashboard');
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const { title, subtitle } = VIEW_META[view];
 
@@ -73,9 +75,9 @@ export default function Page() {
       case 'mapping':
         return <MappingStudio />;
       case 'discovery':
-        return <AIDiscoveryCenter />;
+        return <AIDiscoveryCenter onNavigate={(v) => setView(v as ViewType)} />;
       case 'countries':
-        return <CountryDashboard />;
+        return <CountryDashboard onNavigate={(v) => setView(v as ViewType)} />;
       case 'knowledge':
         return <KnowledgeEngine />;
       case 'quality':
@@ -100,25 +102,33 @@ export default function Page() {
 
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* Top bar */}
-        <header className="border-b border-white/5 px-6 py-3 flex items-center justify-between bg-[#0b1020]/80 shrink-0">
-          <div>
-            <h1 className="text-base font-semibold text-white leading-tight">{title}</h1>
-            <p className="text-xs text-white/40 mt-0.5">{subtitle}</p>
+        <header className="border-b border-white/5 px-4 md:px-6 py-3 flex items-center justify-between bg-[#0b1020]/80 shrink-0">
+          <div className="flex items-center gap-3">
+            {/* Mobile logo */}
+            <div className="md:hidden flex items-center justify-center rounded-lg bg-[#22c55e] text-black font-black text-sm w-7 h-7">
+              C
+            </div>
+            <div>
+              <h1 className="text-sm md:text-base font-semibold text-white leading-tight">{title}</h1>
+              <p className="hidden sm:block text-xs text-white/40 mt-0.5">{subtitle}</p>
+            </div>
           </div>
           <div className="flex gap-2">
             <button
-              onClick={() => setView('settings')}
+              onClick={() => setSearchOpen(true)}
               className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-white/10 text-white/50 hover:text-white/80 hover:border-white/20 text-xs transition-colors"
             >
               <SearchIcon />
-              Search
+              <span className="hidden sm:inline">Search</span>
             </button>
           </div>
         </header>
 
-        {/* Main content */}
-        <main className="flex-1 overflow-y-auto p-6">{renderView()}</main>
+        {/* Main content — extra bottom padding on mobile for the bottom nav */}
+        <main className="flex-1 overflow-y-auto p-3 md:p-6 pb-20 md:pb-6">{renderView()}</main>
       </div>
+
+      {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} />}
     </div>
   );
 }

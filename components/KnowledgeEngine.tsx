@@ -1,4 +1,11 @@
 'use client';
+import { useState, useEffect } from 'react';
+
+interface LiveStats {
+  clubs: number;
+  stadiums: number;
+  competitions: number;
+}
 
 interface CapabilityCard {
   icon: string;
@@ -87,6 +94,21 @@ function CoverageBar({ pct }: { pct: number }) {
 }
 
 export default function KnowledgeEngine() {
+  const [liveStats, setLiveStats] = useState<LiveStats | null>(null);
+
+  useEffect(() => {
+    fetch('/api/stats')
+      .then((r) => r.json())
+      .then((data) => {
+        setLiveStats({
+          clubs: data.clubs ?? 0,
+          stadiums: data.stadiums ?? 0,
+          competitions: data.competitions ?? 0,
+        });
+      })
+      .catch(() => {});
+  }, []);
+
   return (
     <div className="flex flex-col gap-7">
       {/* Header */}
@@ -240,15 +262,21 @@ export default function KnowledgeEngine() {
             </table>
           </div>
 
-          {/* Engine stats */}
+          {/* Live DB stats */}
           <div className="mt-4 grid grid-cols-3 gap-2">
             {[
-              { label: 'Sources',    value: '500+' },
-              { label: 'Entities',   value: '1.2M+' },
-              { label: 'Daily ops',  value: '85K' },
+              { label: 'Clubs',        value: liveStats?.clubs },
+              { label: 'Competitions', value: liveStats?.competitions },
+              { label: 'Stadiums',     value: liveStats?.stadiums },
             ].map((s) => (
               <div key={s.label} className="bg-white/5 rounded-lg p-2 text-center">
-                <div className="text-base font-bold text-white">{s.value}</div>
+                <div className="text-base font-bold text-white">
+                  {liveStats == null ? (
+                    <span className="inline-block w-8 h-4 bg-white/10 rounded animate-pulse" />
+                  ) : (
+                    (s.value ?? 0).toLocaleString()
+                  )}
+                </div>
                 <div className="text-[10px] text-gray-500 mt-0.5">{s.label}</div>
               </div>
             ))}

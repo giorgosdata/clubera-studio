@@ -21,7 +21,11 @@ const AGENTS: Agent[] = [
   { id: 'translation',  name: 'Translation Agent',   description: 'Translates club names and locations to local languages' },
 ];
 
-export default function AIDiscoveryCenter() {
+interface Props {
+  onNavigate?: (view: string) => void;
+}
+
+export default function AIDiscoveryCenter({ onNavigate }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = AGENTS.find((a) => a.id === selectedId) ?? null;
 
@@ -36,7 +40,10 @@ export default function AIDiscoveryCenter() {
           <span className="text-gray-500 mx-2">·</span>
           <span className="text-gray-500">Last discovery: never</span>
         </div>
-        <button className="px-4 py-1.5 rounded-lg bg-[#eab308] text-black text-sm font-semibold hover:bg-yellow-400 transition-colors">
+        <button
+          onClick={() => onNavigate?.('mapping')}
+          className="px-4 py-1.5 rounded-lg bg-[#eab308] text-black text-sm font-semibold hover:bg-yellow-400 transition-colors"
+        >
           Run Discovery →
         </button>
       </div>
@@ -77,7 +84,7 @@ export default function AIDiscoveryCenter() {
                 <p className="text-5xl mb-4">🤖</p>
                 <p className="text-xl font-bold mb-2">Select an agent to view details</p>
                 <p className="text-white/40 text-sm max-w-xs">
-                  Agents will run automatically when you start a discovery in the Mapping Studio.
+                  Agents run automatically during discovery. Click <strong className="text-white/60">Run Discovery →</strong> to start a new session in the Mapping Studio.
                 </p>
               </div>
             </div>

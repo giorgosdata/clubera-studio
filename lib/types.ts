@@ -8,11 +8,43 @@ export interface CompetitionContext {
 }
 
 export interface DiscoveredClub {
+  // Core
+  cluberaId?: string;
   name: string;
+  shortName?: string;
   city?: string;
-  stadium?: string;
-  confidence: number; // 0-1, how many agents found this club
+  confidence: number; // 0-1
   sources: string[];
+  verificationStatus?: 'verified' | 'unverified' | 'partial';
+  lastUpdated?: string;
+
+  // Identity
+  logoUrl?: string;
+  website?: string;
+  socialLinks?: string[];
+  colors?: string[];
+  foundationYear?: string;
+
+  // Stadium
+  stadium?: string;
+  stadiumAddress?: string;
+  coordinates?: string;
+
+  // Contact
+  email?: string;
+  phone?: string;
+
+  // People
+  president?: string;
+  coach?: string;
+
+  // Teams
+  academyTeams?: string[];
+  womenTeams?: string[];
+
+  // History
+  currentCompetition?: string;
+  history?: string[];
 }
 
 export interface DiscoveredMatch {

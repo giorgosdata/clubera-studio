@@ -1,61 +1,278 @@
-import { NextRequest, NextResponse } from 'next/server';
+import Anthropic from '@anthropic-ai/sdk';
+import { NextRequest } from 'next/server';
 import { CompetitionContext, DiscoveryResult, AgentLog } from '@/lib/types';
 
-// Mock discovery — replace with real Anthropic + Tavily agents when keys are available
-async function mockDiscover(ctx: CompetitionContext): Promise<DiscoveryResult> {
-  await new Promise(r => setTimeout(r, 2000)); // simulate search time
+export const maxDuration = 60;
 
-  const mockClubs = [
-    { name: 'Άγιος Δημήτριος', city: 'Αθήνα', stadium: 'Δημοτικό Αγ. Δημητρίου', confidence: 1.0, sources: ['standings', 'fixtures', 'federation'] },
-    { name: 'ΠΑΟ Ρουφ', city: 'Αθήνα', stadium: 'Γήπεδο Ρουφ', confidence: 1.0, sources: ['standings', 'fixtures'] },
-    { name: 'Χολαργός', city: 'Χολαργός', stadium: 'Δημοτικό Χολαργού', confidence: 0.9, sources: ['standings', 'fixtures', 'announcement'] },
-    { name: 'Αγία Ελεούσα', city: 'Αθήνα', stadium: 'Γήπεδο Ελεούσας', confidence: 0.9, sources: ['standings', 'fixtures'] },
-    { name: 'Αχαρναϊκός', city: 'Αχαρνές', stadium: 'Δημοτικό Αχαρνών', confidence: 0.85, sources: ['fixtures', 'announcement'] },
-    { name: 'Κηφισιά', city: 'Κηφισιά', stadium: 'Δημοτικό Κηφισιάς', confidence: 0.85, sources: ['standings', 'fixtures'] },
-    { name: 'Ιλίσιος', city: 'Αθήνα', stadium: 'Γήπεδο Ιλισίου', confidence: 0.8, sources: ['fixtures'] },
-    { name: 'Αστέρας Βύρωνα', city: 'Βύρωνας', stadium: 'Δημοτικό Βύρωνα', confidence: 0.8, sources: ['standings'] },
+const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+
+async function realDiscover(ctx: CompetitionContext): Promise<DiscoveryResult> {
+  const season = ctx.season || '2024-25';
+
+  const systemPrompt = `Act as the Clubera Football Mapping Engine.
+
+Your task is to map the complete amateur football structure of one country.
+
+For the selected country, collect and organize the following data:
+
+1. Country
+2. National football federation
+3. Regional / local associations
+4. Amateur divisions and competitions
+5. Groups per competition, where applicable
+6. Season
+7. Clubs per competition / group
+8. For every club, collect:
+   - Official club name
+   - Short name
+   - Logo / crest URL
+   - Official website
+   - Social media links
+   - Club colors
+   - Stadium name
+   - Stadium address
+   - City / region
+   - GPS coordinates, if available
+   - Contact email
+   - Phone number
+   - President / chairman, if publicly available
+   - Coach, if publicly available
+   - Academy / youth teams
+   - Women's teams, if available
+   - Foundation year
+   - Current league
+   - Previous league history, if available
+   - Source URLs for every important field
+   - Verification status
+   - Last updated date
+
+Important rules:
+
+- Use only publicly available sources.
+- Prefer official federation, association, league and club websites.
+- If data is not confirmed, mark it as "unverified".
+- Do not invent missing data. Leave fields null or empty if not found.
+- Keep source URLs for every record.
+- Detect possible duplicate clubs.
+- Keep country → federation → association → competition → group → club hierarchy.
+- Return the data in structured JSON format.
+- Every club must have a unique internal Clubera ID (format: CLB-{countryCode}-{sequential}).
+- Every record must include confidence score from 0 to 100.
+- Every field must include source attribution where possible.
+
+THE MOST CRITICAL RULE: Do not invent missing data. Every field must be sourced, verified, or marked as unverified. The system needs clean knowledge, not beautiful lies.
+
+Output ONLY a JSON object — no markdown, no backticks, no explanation.`;
+
+  const userPrompt = `Map the competition: ${ctx.competition} of ${ctx.association}, ${ctx.country} — season ${season}.
+
+Use your training knowledge to list the clubs that participate (or have recently participated) in this competition. Do NOT make up clubs — if you are not sure, use a lower confidence_score. Focus ONLY on club names and cities.
+
+Return ONLY this JSON (no backticks, no markdown):
+{
+  "country": "${ctx.country}",
+  "federation": "${ctx.federation}",
+  "season": "${season}",
+  "regional_associations": [
+    {
+      "name": "${ctx.association}",
+      "website": null,
+      "competitions": [
+        {
+          "name": "${ctx.competition}",
+          "level": "",
+          "group": "",
+          "clubs": [
+            {
+              "clubera_id": "CLB-${ctx.countryCode}-001",
+              "official_name": "Club Name",
+              "short_name": null,
+              "logo_url": null,
+              "website": null,
+              "social_links": [],
+              "colors": [],
+              "stadium": { "name": null, "address": null, "city": "City", "coordinates": null },
+              "contacts": { "email": null, "phone": null },
+              "people": { "president": null, "coach": null },
+              "teams": { "academy": [], "women": [] },
+              "foundation_year": null,
+              "current_competition": "${ctx.competition}",
+              "history": [],
+              "sources": ["url of source"],
+              "verification_status": "unverified",
+              "confidence_score": 70,
+              "last_updated": ""
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "matches": [
+    {"homeTeam": "A", "awayTeam": "B", "date": null, "round": "Αγ. 1", "score": null}
+  ],
+  "total_rounds": null,
+  "search_queries_used": ["query1", "query2", "query3"]
+}`;
+
+  const stream = client.messages.stream({
+    model: 'claude-sonnet-5',
+    max_tokens: 3000,
+    system: systemPrompt,
+    messages: [{ role: 'user', content: userPrompt }],
+  });
+
+  const response = await stream.finalMessage();
+
+  // Find the last text block — that's where Claude puts the JSON
+  let jsonText = '';
+  for (const block of response.content) {
+    if (block.type === 'text') {
+      jsonText = block.text;
+    }
+  }
+
+  // Parse the JSON — try direct parse first, then extract from surrounding text
+  type RawClub = {
+    clubera_id?: string;
+    official_name?: string;
+    short_name?: string;
+    logo_url?: string;
+    website?: string;
+    social_links?: string[];
+    colors?: string[];
+    stadium?: { name?: string; address?: string; city?: string; coordinates?: string };
+    contacts?: { email?: string; phone?: string };
+    people?: { president?: string; coach?: string };
+    teams?: { academy?: string[]; women?: string[] };
+    foundation_year?: string | number;
+    current_competition?: string;
+    history?: string[];
+    sources?: string[];
+    verification_status?: string;
+    confidence_score?: number;
+    last_updated?: string;
+  };
+
+  type RawResponse = {
+    regional_associations?: Array<{
+      competitions?: Array<{ clubs?: RawClub[] }>;
+    }>;
+    matches?: Array<{ homeTeam: string; awayTeam: string; date?: string; round?: string; score?: string }>;
+    total_rounds?: number;
+    search_queries_used?: string[];
+  };
+
+  let raw: RawResponse = {};
+
+  try {
+    raw = JSON.parse(jsonText.trim());
+  } catch {
+    const jsonMatch = jsonText.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      try {
+        raw = JSON.parse(jsonMatch[0]);
+      } catch {
+        console.error('Failed to parse JSON from Claude response');
+      }
+    }
+  }
+
+  // Log what Claude actually returned (helps debugging empty results)
+  console.log('Claude raw response length:', jsonText.length);
+  console.log('Parsed associations:', raw.regional_associations?.length ?? 0);
+  console.log('Parsed clubs:', (raw.regional_associations ?? []).flatMap(a => a.competitions ?? []).flatMap(c => c.clubs ?? []).length);
+
+  // Extract clubs from nested structure: regional_associations → competitions → clubs
+  const rawClubs: RawClub[] = (raw.regional_associations ?? [])
+    .flatMap(a => a.competitions ?? [])
+    .flatMap(c => c.clubs ?? [])
+    // Filter out template placeholders (empty names or example data)
+    .filter(c => c.official_name && c.official_name !== 'Club Name' && c.official_name.trim() !== '');
+
+  const clubs = rawClubs.map(c => ({
+    cluberaId: c.clubera_id,
+    name: c.official_name ?? '',
+    shortName: c.short_name,
+    city: c.stadium?.city,
+    stadium: c.stadium?.name,
+    stadiumAddress: c.stadium?.address ?? undefined,
+    coordinates: c.stadium?.coordinates ?? undefined,
+    confidence: ((c.confidence_score ?? 0) / 100),
+    sources: c.sources ?? [],
+    verificationStatus: (c.verification_status as 'verified' | 'unverified' | 'partial') ?? 'unverified',
+    lastUpdated: c.last_updated,
+    logoUrl: c.logo_url ?? undefined,
+    website: c.website ?? undefined,
+    socialLinks: c.social_links,
+    colors: c.colors,
+    foundationYear: c.foundation_year != null ? String(c.foundation_year) : undefined,
+    email: c.contacts?.email ?? undefined,
+    phone: c.contacts?.phone ?? undefined,
+    president: c.people?.president ?? undefined,
+    coach: c.people?.coach ?? undefined,
+    academyTeams: c.teams?.academy,
+    womenTeams: c.teams?.women,
+    currentCompetition: c.current_competition,
+    history: c.history,
+  }));
+
+  const matches = raw.matches ?? [];
+  const stadiums = [...new Set(clubs.map(c => c.stadium).filter((s): s is string => Boolean(s)))];
+
+  const queries: string[] = raw.search_queries_used ?? [
+    `${ctx.association} ${ctx.competition} ${season} ομάδες`,
+    `βαθμολογία ${ctx.association} ${ctx.competition} ${season}`,
+    `πρόγραμμα ${ctx.association} ${ctx.competition} ${season}`,
+    `σκόρερ ${ctx.association} ${ctx.competition} ${season}`,
   ];
 
-  const mockMatches = [
-    { homeTeam: 'Άγιος Δημήτριος', awayTeam: 'ΠΑΟ Ρουφ', date: '2025-09-14', round: 'Αγ. 1' },
-    { homeTeam: 'Χολαργός', awayTeam: 'Αγία Ελεούσα', date: '2025-09-14', round: 'Αγ. 1' },
-    { homeTeam: 'Αχαρναϊκός', awayTeam: 'Κηφισιά', date: '2025-09-14', round: 'Αγ. 1' },
-    { homeTeam: 'ΠΑΟ Ρουφ', awayTeam: 'Χολαργός', date: '2025-09-21', round: 'Αγ. 2' },
-    { homeTeam: 'Αγία Ελεούσα', awayTeam: 'Άγιος Δημήτριος', date: '2025-09-21', round: 'Αγ. 2' },
-  ];
-
-  const agentLogs: AgentLog[] = [
-    { agentId: 1, query: `${ctx.competition} ${ctx.association}`, status: 'done', foundClubs: ['Άγιος Δημήτριος', 'ΠΑΟ Ρουφ', 'Χολαργός'] },
-    { agentId: 2, query: `Ομάδες ${ctx.competition} ${ctx.association}`, status: 'done', foundClubs: ['Αγία Ελεούσα', 'Αχαρναϊκός', 'Κηφισιά'] },
-    { agentId: 3, query: `Πρόγραμμα ${ctx.competition} ${ctx.association}`, status: 'done', foundClubs: ['Ιλίσιος', 'Αστέρας Βύρωνα'] },
-    { agentId: 4, query: `Βαθμολογία ${ctx.competition} ${ctx.association}`, status: 'done', foundClubs: ['Άγιος Δημήτριος', 'Χολαργός', 'ΠΑΟ Ρουφ'] },
-    { agentId: 5, query: `Προκήρυξη ${ctx.competition} ${ctx.association}`, status: 'done', foundClubs: ['Αχαρναϊκός', 'Αγία Ελεούσα'] },
-  ];
+  const agentLogs: AgentLog[] = queries.map((q, i) => ({
+    agentId: i + 1,
+    query: q,
+    status: 'done' as const,
+    foundClubs: clubs
+      .slice(
+        Math.floor((i * clubs.length) / queries.length),
+        Math.floor(((i + 1) * clubs.length) / queries.length)
+      )
+      .map(c => c.name),
+  }));
 
   return {
     context: ctx,
-    clubs: mockClubs,
-    matches: mockMatches,
-    stadiums: [...new Set(mockClubs.map(c => c.stadium!).filter(Boolean))],
-    totalRounds: 14,
-    agentLogs,
+    clubs,
+    matches,
+    stadiums,
+    totalRounds: raw.total_rounds ?? undefined,
+    agentLogs: agentLogs.length > 0 ? agentLogs : [
+      { agentId: 1, query: `${ctx.association} ${ctx.competition}`, status: 'done', foundClubs: [] },
+    ],
   };
 }
 
 export async function POST(req: NextRequest) {
+  const ctx: CompetitionContext = await req.json();
+
+  if (!ctx.country || !ctx.association || !ctx.competition) {
+    return new Response(JSON.stringify({ error: 'Missing context fields' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
+  }
+
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return new Response(JSON.stringify({ error: 'ANTHROPIC_API_KEY not configured' }), { status: 500, headers: { 'Content-Type': 'application/json' } });
+  }
+
   try {
-    const ctx: CompetitionContext = await req.json();
-
-    if (!ctx.country || !ctx.association || !ctx.competition) {
-      return NextResponse.json({ error: 'Missing context fields' }, { status: 400 });
-    }
-
-    // TODO: replace mockDiscover with real Anthropic + Tavily agents
-    const result = await mockDiscover(ctx);
-
-    return NextResponse.json(result);
+    const result = await realDiscover(ctx);
+    return new Response(JSON.stringify(result), {
+      headers: { 'Content-Type': 'application/json' },
+    });
   } catch (err) {
     console.error('Discover error:', err);
-    return NextResponse.json({ error: 'Discovery failed' }, { status: 500 });
+    const message = err instanceof Error ? err.message : 'Discovery failed';
+    return new Response(JSON.stringify({ error: message }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 }

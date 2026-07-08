@@ -114,26 +114,52 @@ const NAV_ITEMS: NavItem[] = [
 
 export default function Sidebar({ currentView, onViewChange }: SidebarProps) {
   return (
-    <aside
-      className="flex flex-col shrink-0 border-r border-white/5 bg-[#070d1a]"
-      style={{ width: 240, minHeight: '100vh' }}
-    >
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-5 py-5 border-b border-white/5">
-        <div
-          className="flex items-center justify-center rounded-lg bg-[#22c55e] text-black font-black text-lg"
-          style={{ width: 36, height: 36, lineHeight: 1 }}
-        >
-          C
+    <>
+      {/* ── Desktop sidebar ── */}
+      <aside className="hidden md:flex flex-col shrink-0 border-r border-white/5 bg-[#070d1a] w-60 min-h-screen">
+        {/* Logo */}
+        <div className="flex items-center gap-3 px-5 py-5 border-b border-white/5">
+          <div
+            className="flex items-center justify-center rounded-lg bg-[#22c55e] text-black font-black text-lg"
+            style={{ width: 36, height: 36, lineHeight: 1 }}
+          >
+            C
+          </div>
+          <div>
+            <div className="text-white font-bold text-sm leading-tight">Clubera Studio</div>
+            <div className="text-white/30 text-[10px] leading-tight mt-0.5">Football Knowledge Engine</div>
+          </div>
         </div>
-        <div>
-          <div className="text-white font-bold text-sm leading-tight">Clubera Studio</div>
-          <div className="text-white/30 text-[10px] leading-tight mt-0.5">Football Knowledge Engine</div>
-        </div>
-      </div>
 
-      {/* Nav */}
-      <nav className="flex-1 px-2 py-4 flex flex-col gap-0.5">
+        {/* Nav */}
+        <nav className="flex-1 px-2 py-4 flex flex-col gap-0.5">
+          {NAV_ITEMS.map(({ view, label, icon }) => {
+            const isActive = currentView === view;
+            return (
+              <button
+                key={view}
+                onClick={() => onViewChange(view)}
+                className={[
+                  'flex items-center gap-3 w-full px-3 py-2 rounded-md text-sm transition-colors text-left',
+                  isActive
+                    ? 'bg-white/5 text-white border-l-2 border-[#22c55e] pl-[10px]'
+                    : 'text-white/40 hover:text-white/70 hover:bg-white/5 border-l-2 border-transparent pl-[10px]',
+                ].join(' ')}
+              >
+                <span className="shrink-0">{icon}</span>
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="px-5 py-4 border-t border-white/5">
+          <span className="text-white/20 text-[10px]">v1.0 MVP</span>
+        </div>
+      </aside>
+
+      {/* ── Mobile bottom nav ── */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-[#070d1a] border-t border-white/10 flex items-center justify-around px-1 pb-safe">
         {NAV_ITEMS.map(({ view, label, icon }) => {
           const isActive = currentView === view;
           return (
@@ -141,23 +167,16 @@ export default function Sidebar({ currentView, onViewChange }: SidebarProps) {
               key={view}
               onClick={() => onViewChange(view)}
               className={[
-                'flex items-center gap-3 w-full px-3 py-2 rounded-md text-sm transition-colors text-left',
-                isActive
-                  ? 'bg-white/5 text-white border-l-2 border-[#22c55e] pl-[10px]'
-                  : 'text-white/40 hover:text-white/70 hover:bg-white/5 border-l-2 border-transparent pl-[10px]',
+                'flex flex-col items-center gap-0.5 px-2 py-2 min-w-0 transition-colors',
+                isActive ? 'text-[#22c55e]' : 'text-white/30',
               ].join(' ')}
             >
               <span className="shrink-0">{icon}</span>
-              <span>{label}</span>
+              <span className="text-[9px] leading-tight truncate max-w-[48px]">{label}</span>
             </button>
           );
         })}
       </nav>
-
-      {/* Version */}
-      <div className="px-5 py-4 border-t border-white/5">
-        <span className="text-white/20 text-[10px]">v1.0 MVP</span>
-      </div>
-    </aside>
+    </>
   );
 }

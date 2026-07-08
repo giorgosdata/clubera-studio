@@ -6,10 +6,9 @@ import { COMPETITIONS_ALL } from '@/lib/competitions';
 import { CompetitionContext, DiscoveryResult, AgentLog, EntityStatus } from '@/lib/types';
 
 type AppMode = 'guided' | 'expert';
-type GuidedStep = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+type GuidedStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 type DiscoverPhase = 'idle' | 'discovering' | 'done';
-type ImportPhase = 'idle' | 'importing' | 'done';
-type ExpertPhase = 'context' | 'discovering' | 'preview' | 'importing' | 'done';
+type ExpertPhase = 'context' | 'discovering' | 'preview';
 
 const WIZARD_STEPS: { num: GuidedStep; label: string }[] = [
   { num: 1, label: 'Select Country' },
@@ -19,7 +18,6 @@ const WIZARD_STEPS: { num: GuidedStep; label: string }[] = [
   { num: 5, label: 'Season' },
   { num: 6, label: 'Discover' },
   { num: 7, label: 'Review & Verify' },
-  { num: 8, label: 'Save to Database' },
 ];
 
 const AGENT_NAMES = ['Club Agent', 'Stadium Agent', 'Contact Agent', 'Website Agent', 'Duplicate Agent'];
@@ -43,15 +41,12 @@ export default function MappingStudio() {
 
   // Shared result state
   const [result, setResult] = useState<DiscoveryResult | null>(null);
-  const [importResult, setImportResult] = useState<any>(null);
   const [agentLogs, setAgentLogs] = useState<AgentLog[]>([]);
 
   // Guided mode state
   const [guidedStep, setGuidedStep] = useState<GuidedStep>(1);
   const [discoverPhase, setDiscoverPhase] = useState<DiscoverPhase>('idle');
-  const [importPhase, setImportPhase] = useState<ImportPhase>('idle');
   const [clubStatuses, setClubStatuses] = useState<Record<string, EntityStatus>>({});
-  const [assocSearch, setAssocSearch] = useState('');
 
   // Expert mode state
   const [expertPhase, setExpertPhase] = useState<ExpertPhase>('context');
@@ -62,9 +57,6 @@ export default function MappingStudio() {
   const association = associations.find(a => a.id === associationId);
   const competitions = associationId ? (COMPETITIONS_ALL[associationId] ?? []) : [];
   const competition = competitions.find(c => c.id === competitionId);
-  const filteredAssociations = assocSearch
-    ? associations.filter(a => a.name.toLowerCase().includes(assocSearch.toLowerCase()))
-    : associations;
   const approvedCount = Object.values(clubStatuses).filter(s => s === 'mapped').length;
   const totalCount = result?.clubs.length ?? 0;
 
@@ -95,42 +87,42 @@ export default function MappingStudio() {
     } else {
       setExpertPhase('discovering');
     }
-    const res = await fetch('/api/discover', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(ctx),
-    });
-    const data: DiscoveryResult = await res.json();
-    setResult(data);
-    setAgentLogs(data.agentLogs);
-    const initialStatuses: Record<string, EntityStatus> = {};
-    data.clubs.forEach(club => { initialStatuses[club.name] = 'discovered'; });
-    setClubStatuses(initialStatuses);
-    if (forMode === 'guided') {
-      setDiscoverPhase('done');
-    } else {
-      setExpertPhase('preview');
-    }
-  }
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 250_000);
+      const res = await fetch('https://us-central1-clubera-app.cloudfunctions.net/discover', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ctx),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
 
-  async function handleImport(forMode: AppMode) {
-    if (!result) return;
-    if (forMode === 'guided') {
-      setImportPhase('importing');
-    } else {
-      setExpertPhase('importing');
-    }
-    const res = await fetch('/api/import', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(result),
-    });
-    const data = await res.json();
-    setImportResult(data);
-    if (forMode === 'guided') {
-      setImportPhase('done');
-    } else {
-      setExpertPhase('done');
+      const parsed = await res.json();
+      if (parsed.error) throw new Error(parsed.error);
+      const data = parsed as DiscoveryResult;
+
+      setResult(data);
+      setAgentLogs(data.agentLogs);
+      const initialStatuses: Record<string, EntityStatus> = {};
+      data.clubs.forEach(club => { initialStatuses[club.name] = 'discovered'; });
+      setClubStatuses(initialStatuses);
+      if (forMode === 'guided') {
+        setDiscoverPhase('done');
+      } else {
+        setExpertPhase('preview');
+      }
+    } catch (err) {
+      const msg = err instanceof Error
+        ? (err.name === 'AbortError' ? 'Timeout — δοκίμασε ξανά.' : err.message)
+        : 'Άγνωστο σφάλμα';
+      alert(`Σφάλμα αναζήτησης: ${msg}`);
+      if (forMode === 'guided') {
+        setDiscoverPhase('idle');
+      } else {
+        setExpertPhase('context');
+      }
     }
   }
 
@@ -140,13 +132,10 @@ export default function MappingStudio() {
     setCompetitionId('');
     setSeason('2025-2026');
     setResult(null);
-    setImportResult(null);
     setAgentLogs([]);
     setGuidedStep(1);
     setDiscoverPhase('idle');
-    setImportPhase('idle');
     setClubStatuses({});
-    setAssocSearch('');
     setExpertPhase('context');
   }
 
@@ -183,23 +172,23 @@ export default function MappingStudio() {
   return (
     <div className="space-y-6">
       {/* ── Header ── */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Mapping Studio</h1>
+          <h1 className="text-xl md:text-2xl font-bold">Mapping Studio</h1>
           <p className="text-white/50 text-sm mt-1">Discover and import competition data into Clubera</p>
         </div>
-        <div className="flex bg-white/5 border border-white/10 rounded-xl p-1 gap-1 flex-shrink-0">
+        <div className="flex bg-white/5 border border-white/10 rounded-xl p-1 gap-1 self-start flex-shrink-0">
           {(['guided', 'expert'] as const).map(m => (
             <button
               key={m}
               onClick={() => setMode(m)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all capitalize ${
+              className={`px-3 md:px-4 py-2 rounded-lg text-sm font-medium transition-all capitalize ${
                 mode === m
                   ? 'bg-[#22c55e] text-black'
                   : 'text-white/50 hover:text-white hover:bg-white/5'
               }`}
             >
-              {m === 'guided' ? 'Guided Mode' : 'Expert Mode'}
+              {m === 'guided' ? 'Guided' : 'Expert'}
             </button>
           ))}
         </div>
@@ -209,9 +198,9 @@ export default function MappingStudio() {
           GUIDED MODE
       ══════════════════════════════════════════════════════════ */}
       {mode === 'guided' && (
-        <div className="flex gap-8 items-start">
-          {/* Left stepper */}
-          <div className="w-52 flex-shrink-0">
+        <div className="flex flex-col lg:flex-row gap-4 lg:gap-8 items-start">
+          {/* Left stepper — hidden on mobile, shown on lg+ */}
+          <div className="hidden lg:block w-52 flex-shrink-0">
             {WIZARD_STEPS.map((s, idx) => {
               const done = guidedStep > s.num;
               const cur = guidedStep === s.num;
@@ -320,23 +309,13 @@ export default function MappingStudio() {
                     subtitle={`${associations.length} associations available`}
                   />
                   <div className="flex-1 space-y-3">
-                    <input
-                      type="text"
-                      placeholder="Search associations..."
-                      value={assocSearch}
-                      onChange={e => setAssocSearch(e.target.value)}
-                      className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-[#22c55e]/50 transition-colors"
-                    />
-                    <p className="text-xs text-white/40 font-bold tracking-widest">
-                      {filteredAssociations.length} of {associations.length} associations
-                    </p>
                     <Selector
                       label="REGIONAL ASSOCIATION"
                       value={associationId}
                       onChange={v => { setAssociationId(v); setCompetitionId(''); setDiscoverPhase('idle'); setResult(null); }}
                     >
                       <option value="">— Select an association —</option>
-                      {filteredAssociations.map(a => (
+                      {associations.map(a => (
                         <option key={a.id} value={a.id}>{a.name}</option>
                       ))}
                     </Selector>
@@ -492,7 +471,7 @@ export default function MappingStudio() {
                             Re-run
                           </button>
                         </div>
-                        <div className="grid grid-cols-3 gap-3 text-center">
+                        <div className="grid grid-cols-3 gap-2 text-center">
                           <div>
                             <p className="text-2xl font-black text-[#22c55e]">{result.clubs.length}</p>
                             <p className="text-xs text-white/50">Clubs Found</p>
@@ -594,85 +573,10 @@ export default function MappingStudio() {
                       </table>
                     </div>
                   </div>
-                  <StepNav onNext={goNext} canNext={true} onBack={goBack} nextLabel="Proceed to Save →" />
+                  <StepNav onNext={reset} canNext={true} onBack={goBack} nextLabel="+ New Competition" />
                 </div>
               )}
 
-              {/* ── Step 8: Save to Database ── */}
-              {guidedStep === 8 && (
-                <div className="flex flex-col flex-1">
-                  <StepHeader num={8} title="Save to Database" subtitle="Import approved clubs into Clubera" />
-                  <div className="flex-1 space-y-4">
-
-                    {importPhase === 'idle' && result && (
-                      <>
-                        <div className="bg-white/5 rounded-xl p-4 border border-white/10 space-y-3">
-                          <p className="text-xs text-white/40 font-bold tracking-widest">IMPORT SUMMARY</p>
-                          <div className="grid grid-cols-3 gap-3 text-center">
-                            <div>
-                              <p className="text-2xl font-black text-[#22c55e]">{approvedCount}</p>
-                              <p className="text-xs text-white/50">Clubs to Import</p>
-                            </div>
-                            <div>
-                              <p className="text-2xl font-black text-white/60">{totalCount - approvedCount}</p>
-                              <p className="text-xs text-white/50">Clubs Rejected</p>
-                            </div>
-                            <div>
-                              <p className="text-2xl font-black text-white">{result.matches.length}</p>
-                              <p className="text-xs text-white/50">Matches</p>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="bg-white/5 rounded-xl p-4 border border-white/10">
-                          <p className="text-xs text-white/40 font-bold tracking-widest mb-2">COMPETITION</p>
-                          <p className="font-semibold">{competition?.name}</p>
-                          <p className="text-sm text-white/50 mt-0.5">{association?.name} · {season}</p>
-                        </div>
-                        <div className="flex gap-3 pt-2">
-                          <button
-                            onClick={goBack}
-                            className="px-5 py-2.5 border border-white/20 rounded-xl text-sm hover:bg-white/5 transition-colors"
-                          >
-                            ← Back
-                          </button>
-                          <button
-                            onClick={() => handleImport('guided')}
-                            className="flex-1 py-2.5 bg-[#22c55e] hover:bg-green-400 text-black font-bold rounded-xl transition-colors"
-                          >
-                            Import to Clubera Database
-                          </button>
-                        </div>
-                      </>
-                    )}
-
-                    {importPhase === 'importing' && (
-                      <div className="flex flex-col items-center justify-center py-16 gap-4">
-                        <div className="w-12 h-12 border-4 border-[#22c55e]/30 border-t-[#22c55e] rounded-full animate-spin" />
-                        <p className="text-white/60 text-sm">Importing data to Firestore...</p>
-                      </div>
-                    )}
-
-                    {importPhase === 'done' && importResult && (
-                      <div className="bg-[#22c55e]/10 border border-[#22c55e]/30 rounded-2xl p-6 text-center space-y-4">
-                        <div className="text-5xl">✓</div>
-                        <h3 className="text-lg font-bold text-[#22c55e]">Imported Successfully</h3>
-                        <div className="grid grid-cols-3 gap-4">
-                          <Stat label="Clubs" value={importResult.clubsImported} />
-                          <Stat label="Matches" value={importResult.matchesImported} />
-                          <Stat label="Stadiums" value={importResult.stadiumsImported} />
-                        </div>
-                        <p className="text-white/40 text-xs">Competition ID: {importResult.competitionId}</p>
-                        <button
-                          onClick={reset}
-                          className="mt-2 px-6 py-2.5 bg-[#22c55e] hover:bg-green-400 text-black font-bold rounded-xl transition-colors"
-                        >
-                          + New Competition
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
 
             </div>
           </div>
@@ -753,7 +657,7 @@ export default function MappingStudio() {
           )}
 
           {/* Results */}
-          {(expertPhase === 'preview' || expertPhase === 'importing' || expertPhase === 'done') && result && (
+          {expertPhase === 'preview' && result && (
             <div className="space-y-5">
               {/* Summary */}
               <div className="bg-[#22c55e]/10 border border-[#22c55e]/30 rounded-2xl p-5">
@@ -767,7 +671,7 @@ export default function MappingStudio() {
                   </div>
                   <span className="text-2xl">✅</span>
                 </div>
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   {[
                     { label: 'Clubs', value: result.clubs.length },
                     { label: 'Matches', value: result.matches.length },
@@ -814,38 +718,6 @@ export default function MappingStudio() {
                   <button
                     onClick={reset}
                     className="px-6 py-3 border border-white/20 rounded-xl text-sm hover:bg-white/5 transition-colors"
-                  >
-                    ← Back
-                  </button>
-                  <button
-                    onClick={() => handleImport('expert')}
-                    className="flex-1 py-3 bg-[#22c55e] hover:bg-green-400 text-black font-bold rounded-xl transition-colors"
-                  >
-                    ⬇️ Import to Clubera Database
-                  </button>
-                </div>
-              )}
-
-              {expertPhase === 'importing' && (
-                <div className="flex items-center justify-center gap-3 py-8">
-                  <div className="w-6 h-6 border-2 border-[#22c55e]/30 border-t-[#22c55e] rounded-full animate-spin" />
-                  <p className="text-white/60">Importing data to Firestore...</p>
-                </div>
-              )}
-
-              {expertPhase === 'done' && importResult && (
-                <div className="bg-[#22c55e]/10 border border-[#22c55e]/30 rounded-2xl p-8 text-center space-y-4">
-                  <div className="text-5xl">🎉</div>
-                  <h2 className="text-xl font-bold text-[#22c55e]">Import Complete!</h2>
-                  <div className="grid grid-cols-3 gap-4 mt-4">
-                    <Stat label="Clubs" value={importResult.clubsImported} />
-                    <Stat label="Matches" value={importResult.matchesImported} />
-                    <Stat label="Stadiums" value={importResult.stadiumsImported} />
-                  </div>
-                  <p className="text-white/40 text-xs">Competition ID: {importResult.competitionId}</p>
-                  <button
-                    onClick={reset}
-                    className="mt-4 px-8 py-3 bg-[#22c55e] hover:bg-green-400 text-black font-bold rounded-xl transition-colors"
                   >
                     + New Competition
                   </button>
