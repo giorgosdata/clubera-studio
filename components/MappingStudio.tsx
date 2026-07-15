@@ -1,9 +1,22 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { COUNTRIES } from '@/lib/data';
 import { ASSOCIATIONS_ALL } from '@/lib/associations';
 import { COMPETITIONS_ALL } from '@/lib/competitions';
-import { CompetitionContext, DiscoveryResult, AgentLog, EntityStatus } from '@/lib/types';
+import { CompetitionContext, DiscoveryResult, AgentLog, EntityStatus, DiscoveredClub } from '@/lib/types';
+import ClubDetailModal from './ClubDetailModal';
+
+interface HistoryItem {
+  id: string;
+  name: string;
+  association: string;
+  country: string;
+  countryCode: string;
+  season: string;
+  totalClubs: number;
+  totalMatches: number;
+  createdAt: string | null;
+}
 
 type AppMode = 'guided' | 'expert';
 type GuidedStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
@@ -51,6 +64,25 @@ export default function MappingStudio() {
   // Expert mode state
   const [expertPhase, setExpertPhase] = useState<ExpertPhase>('context');
 
+  // Club detail modal
+  const [selectedClub, setSelectedClub] = useState<DiscoveredClub | null>(null);
+
+  // Save status
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+
+  // History
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [showHistory, setShowHistory] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [loadingClubs, setLoadingClubs] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/history')
+      .then(r => r.json())
+      .then(d => setHistory(d.items ?? []))
+      .catch(() => {});
+  }, []);
+
   // Derived values
   const country = COUNTRIES.find(c => c.code === countryCode);
   const associations = countryCode ? (ASSOCIATIONS_ALL[countryCode] ?? []) : [];
@@ -70,6 +102,73 @@ export default function MappingStudio() {
       competition: competition.name,
       season,
     };
+  }
+
+  async function loadFromHistory(item: HistoryItem) {
+    setLoadingClubs(true);
+    setShowHistory(false);
+    try {
+      const r = await fetch(`/api/competition-clubs?id=${encodeURIComponent(item.id)}`);
+      const d = await r.json();
+      const clubs: DiscoveredClub[] = d.clubs ?? [];
+      const fakeResult: DiscoveryResult = {
+        context: {
+          country: item.country,
+          countryCode: item.countryCode,
+          federation: '',
+          association: item.association,
+          competition: item.name,
+          season: item.season,
+        },
+        clubs,
+        matches: [],
+        stadiums: [...new Set(clubs.map(c => c.stadium).filter((s): s is string => Boolean(s)))],
+        agentLogs: [{ agentId: 1, query: item.name, status: 'done', foundClubs: clubs.map(c => c.name) }],
+      };
+      setResult(fakeResult);
+      const statuses: Record<string, EntityStatus> = {};
+      clubs.forEach(c => { statuses[c.name] = 'mapped'; });
+      setClubStatuses(statuses);
+      setSaveStatus('saved');
+      if (mode === 'guided') {
+        setDiscoverPhase('done');
+        setGuidedStep(7);
+      } else {
+        setExpertPhase('preview');
+      }
+    } catch {
+      alert('Σφάλμα φόρτωσης.');
+    } finally {
+      setLoadingClubs(false);
+    }
+  }
+
+  function exportJSON(data: DiscoveryResult) {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${data.context.competition.replace(/\s+/g, '-')}-${data.context.season}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportCSV(data: DiscoveryResult) {
+    const headers = ['Name', 'Short Name', 'City', 'Stadium', 'Foundation Year', 'Logo URL', 'Website', 'Email', 'Phone', 'President', 'Coach', 'Confidence', 'Verification'];
+    const rows = data.clubs.map(c => [
+      c.name, c.shortName ?? '', c.city ?? '', c.stadium ?? '',
+      c.foundationYear ?? '', c.logoUrl ?? '', c.website ?? '',
+      c.email ?? '', c.phone ?? '', c.president ?? '', c.coach ?? '',
+      Math.round(c.confidence * 100) + '%', c.verificationStatus ?? '',
+    ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+    const csv = [headers.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${data.context.competition.replace(/\s+/g, '-')}-${data.context.season}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   async function handleDiscover(forMode: AppMode) {
@@ -113,6 +212,24 @@ export default function MappingStudio() {
       } else {
         setExpertPhase('preview');
       }
+
+      // Auto-save to Firestore
+      setSaveStatus('saving');
+      fetch('/api/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+        .then(r => {
+          if (r.ok) {
+            setSaveStatus('saved');
+            // Refresh history
+            fetch('/api/history').then(h => h.json()).then(d => setHistory(d.items ?? [])).catch(() => {});
+          } else {
+            setSaveStatus('error');
+          }
+        })
+        .catch(() => setSaveStatus('error'));
     } catch (err) {
       const msg = err instanceof Error
         ? (err.name === 'AbortError' ? 'Timeout — δοκίμασε ξανά.' : err.message)
@@ -137,6 +254,7 @@ export default function MappingStudio() {
     setDiscoverPhase('idle');
     setClubStatuses({});
     setExpertPhase('context');
+    setSaveStatus('idle');
   }
 
   function approveClub(name: string) {
@@ -177,20 +295,58 @@ export default function MappingStudio() {
           <h1 className="text-xl md:text-2xl font-bold">Mapping Studio</h1>
           <p className="text-white/50 text-sm mt-1">Discover and import competition data into Clubera</p>
         </div>
-        <div className="flex bg-white/5 border border-white/10 rounded-xl p-1 gap-1 self-start flex-shrink-0">
-          {(['guided', 'expert'] as const).map(m => (
-            <button
-              key={m}
-              onClick={() => setMode(m)}
-              className={`px-3 md:px-4 py-2 rounded-lg text-sm font-medium transition-all capitalize ${
-                mode === m
-                  ? 'bg-[#22c55e] text-black'
-                  : 'text-white/50 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              {m === 'guided' ? 'Guided' : 'Expert'}
-            </button>
-          ))}
+        <div className="flex items-center gap-2 self-start flex-shrink-0">
+          {history.length > 0 && (
+            <div className="relative">
+              <button
+                onClick={() => setShowHistory(v => !v)}
+                className="flex items-center gap-2 px-3 py-2 rounded-xl border border-white/10 bg-white/5 text-white/60 hover:text-white hover:border-white/20 text-sm transition-colors"
+              >
+                🕐 History
+                <span className="text-[10px] bg-white/10 rounded-full px-1.5 py-0.5">{history.length}</span>
+              </button>
+              {showHistory && (
+                <div className="absolute right-0 top-full mt-1 w-80 bg-[#111837] border border-white/15 rounded-xl shadow-2xl z-30 overflow-hidden">
+                  <div className="px-3 py-2 border-b border-white/10">
+                    <p className="text-xs font-bold text-white/40 tracking-widest">RECENT DISCOVERIES</p>
+                  </div>
+                  <div className="max-h-72 overflow-y-auto">
+                    {history.map(item => (
+                      <button
+                        key={item.id}
+                        onClick={() => loadFromHistory(item)}
+                        className="w-full flex items-start gap-3 px-3 py-2.5 hover:bg-white/5 text-left border-b border-white/5 last:border-0 transition-colors"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-white truncate">{item.name}</p>
+                          <p className="text-xs text-white/40 mt-0.5">{item.association} · {item.season}</p>
+                        </div>
+                        <div className="text-right flex-shrink-0">
+                          <p className="text-xs text-[#22c55e] font-bold">{item.totalClubs} clubs</p>
+                          <p className="text-[10px] text-white/30 mt-0.5">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : ''}</p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+          <div className="flex bg-white/5 border border-white/10 rounded-xl p-1 gap-1">
+            {(['guided', 'expert'] as const).map(m => (
+              <button
+                key={m}
+                onClick={() => setMode(m)}
+                className={`px-3 md:px-4 py-2 rounded-lg text-sm font-medium transition-all capitalize ${
+                  mode === m
+                    ? 'bg-[#22c55e] text-black'
+                    : 'text-white/50 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                {m === 'guided' ? 'Guided' : 'Expert'}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -509,16 +665,40 @@ export default function MappingStudio() {
                 <div className="flex flex-col flex-1">
                   <StepHeader num={7} title="Review & Verify" subtitle="Approve or reject each discovered club" />
                   <div className="flex-1 space-y-3 overflow-hidden flex flex-col">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm text-white/60">
-                        <span className="text-white font-semibold">{approvedCount}</span> of {totalCount} clubs approved
-                      </p>
-                      <button
-                        onClick={approveAll}
-                        className="text-xs px-3 py-1.5 bg-[#22c55e]/20 text-[#22c55e] rounded-lg hover:bg-[#22c55e]/30 transition-colors font-medium"
-                      >
-                        Approve All
-                      </button>
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-3">
+                        <p className="text-sm text-white/60">
+                          <span className="text-white font-semibold">{approvedCount}</span> of {totalCount} clubs approved
+                        </p>
+                        {saveStatus === 'saving' && (
+                          <span className="text-xs text-yellow-400 flex items-center gap-1">
+                            <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                            Saving…
+                          </span>
+                        )}
+                        {saveStatus === 'saved' && <span className="text-xs text-[#22c55e]">✓ Saved to database</span>}
+                        {saveStatus === 'error' && <span className="text-xs text-red-400">⚠ Save failed</span>}
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => exportJSON(result)}
+                          className="text-xs px-3 py-1.5 bg-white/5 text-white/60 rounded-lg hover:bg-white/10 hover:text-white transition-colors font-medium border border-white/10"
+                        >
+                          ↓ JSON
+                        </button>
+                        <button
+                          onClick={() => exportCSV(result)}
+                          className="text-xs px-3 py-1.5 bg-white/5 text-white/60 rounded-lg hover:bg-white/10 hover:text-white transition-colors font-medium border border-white/10"
+                        >
+                          ↓ CSV
+                        </button>
+                        <button
+                          onClick={approveAll}
+                          className="text-xs px-3 py-1.5 bg-[#22c55e]/20 text-[#22c55e] rounded-lg hover:bg-[#22c55e]/30 transition-colors font-medium"
+                        >
+                          Approve All
+                        </button>
+                      </div>
                     </div>
                     <div className="overflow-auto rounded-xl border border-white/10 flex-1">
                       <table className="w-full text-sm">
@@ -537,7 +717,17 @@ export default function MappingStudio() {
                             const status: EntityStatus = clubStatuses[club.name] ?? 'discovered';
                             return (
                               <tr key={club.name} className="border-b border-white/5 hover:bg-white/[0.02]">
-                                <td className="p-3 font-medium">{club.name}</td>
+                                <td className="p-3">
+                                  <button
+                                    onClick={() => setSelectedClub(club)}
+                                    className="font-medium text-left hover:text-[#22c55e] transition-colors flex items-center gap-1.5"
+                                  >
+                                    {club.logoUrl && (
+                                      <img src={club.logoUrl} alt="" className="w-5 h-5 object-contain rounded" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                                    )}
+                                    {club.name}
+                                  </button>
+                                </td>
                                 <td className="p-3 text-white/60">{club.city ?? '—'}</td>
                                 <td className="p-3 text-white/60">{club.stadium ?? '—'}</td>
                                 <td className="p-3">
@@ -691,16 +881,24 @@ export default function MappingStudio() {
                 <p className="text-xs font-bold text-white/40 mb-4 tracking-widest">CLUBS FOUND</p>
                 <div className="grid grid-cols-2 gap-2">
                   {result.clubs.map(club => (
-                    <div key={club.name} className="flex items-center gap-3 bg-white/5 rounded-xl p-3">
-                      <div className="w-8 h-8 bg-[#22c55e]/20 rounded-full flex items-center justify-center text-xs font-bold text-[#22c55e] flex-shrink-0">
-                        {club.name[0]}
-                      </div>
+                    <button
+                      key={club.name}
+                      onClick={() => setSelectedClub(club)}
+                      className="flex items-center gap-3 bg-white/5 hover:bg-white/10 rounded-xl p-3 text-left transition-colors w-full"
+                    >
+                      {club.logoUrl ? (
+                        <img src={club.logoUrl} alt="" className="w-8 h-8 rounded-full object-contain bg-white/10 p-0.5 flex-shrink-0" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                      ) : (
+                        <div className="w-8 h-8 bg-[#22c55e]/20 rounded-full flex items-center justify-center text-xs font-bold text-[#22c55e] flex-shrink-0">
+                          {club.name[0]}
+                        </div>
+                      )}
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate">{club.name}</p>
                         <p className="text-xs text-white/40">{club.city}</p>
                       </div>
                       <ConfidenceBar value={club.confidence} />
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -726,6 +924,22 @@ export default function MappingStudio() {
             </div>
           )}
         </div>
+      )}
+
+      {loadingClubs && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="bg-[#111837] border border-white/15 rounded-2xl px-8 py-6 flex flex-col items-center gap-3">
+            <svg className="w-8 h-8 animate-spin text-[#22c55e]" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+            </svg>
+            <p className="text-white text-sm font-medium">Loading clubs…</p>
+          </div>
+        </div>
+      )}
+
+      {selectedClub && (
+        <ClubDetailModal club={selectedClub} onClose={() => setSelectedClub(null)} />
       )}
     </div>
   );
