@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const [clubsSnap, stadiumsSnap, competitionsSnap] = await Promise.all([
-      db.collection('clubs').where('countryCode', '==', code).count().get(),
+      db.collection('reference_clubs').where('countryCode', '==', code).count().get(),
       db.collection('stadiums').where('countryCode', '==', code).count().get(),
       db.collection('competitions').where('countryCode', '==', code).count().get(),
     ]);
@@ -38,13 +38,13 @@ export async function GET(req: NextRequest) {
     try {
       const [verifiedSnap, pendingSnap] = await Promise.all([
         db
-          .collection('clubs')
+          .collection('reference_clubs')
           .where('countryCode', '==', code)
           .where('status', '==', 'verified')
           .count()
           .get(),
         db
-          .collection('clubs')
+          .collection('reference_clubs')
           .where('countryCode', '==', code)
           .where('status', '==', 'needs_review')
           .count()

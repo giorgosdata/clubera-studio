@@ -16,7 +16,7 @@ export async function GET() {
 
   try {
     const [clubsSnap, stadiumsSnap, competitionsSnap] = await Promise.all([
-      db.collection('clubs').count().get(),
+      db.collection('reference_clubs').count().get(),
       db.collection('stadiums').count().get(),
       db.collection('competitions').count().get(),
     ]);
@@ -27,8 +27,8 @@ export async function GET() {
 
     try {
       const [verifiedSnap, pendingSnap] = await Promise.all([
-        db.collection('clubs').where('status', '==', 'verified').count().get(),
-        db.collection('clubs').where('status', '==', 'needs_review').count().get(),
+        db.collection('reference_clubs').where('status', '==', 'verified').count().get(),
+        db.collection('reference_clubs').where('status', '==', 'needs_review').count().get(),
       ]);
       verifiedRecords = verifiedSnap.data().count;
       pendingReviews = pendingSnap.data().count;
@@ -39,7 +39,7 @@ export async function GET() {
     healthIndex = clubsImported > 0 ? Math.round((verifiedRecords / clubsImported) * 100) : 0;
 
     try {
-      const clubDocs = await db.collection('clubs').select('countryCode').get();
+      const clubDocs = await db.collection('reference_clubs').select('countryCode').get();
       const codes = new Set<string>();
       clubDocs.forEach((doc: any) => {
         const code = doc.data().countryCode;

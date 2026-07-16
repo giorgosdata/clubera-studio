@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const snap = await db
-      .collection('clubs')
+      .collection('reference_clubs')
       .where('competitions', 'array-contains', competitionId)
       .get();
 

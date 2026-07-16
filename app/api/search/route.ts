@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
     if (type === 'all' || type === 'club') {
       searches.push(
         db
-          .collection('clubs')
+          .collection('reference_clubs')
           .where('name', '>=', q)
           .where('name', '<=', q + SENTINEL)
           .limit(10)
