@@ -6,8 +6,45 @@ export const maxDuration = 60;
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 
-async function realDiscover(ctx: CompetitionContext): Promise<DiscoveryResult> {
+// Scrape a URL with Firecrawl and return its markdown content.
+// Returns null if FIRECRAWL_API_KEY is not set or the scrape fails.
+async function firecrawlScrape(url: string): Promise<string | null> {
+  const apiKey = process.env.FIRECRAWL_API_KEY;
+  if (!apiKey) return null;
+  try {
+    const res = await fetch('https://api.firecrawl.dev/v1/scrape', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({ url, formats: ['markdown'], onlyMainContent: true }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) {
+      console.warn('[firecrawl] scrape failed', res.status);
+      return null;
+    }
+    const json = await res.json();
+    return (json?.data?.markdown as string) ?? null;
+  } catch (err) {
+    console.warn('[firecrawl] error', err);
+    return null;
+  }
+}
+
+async function realDiscover(ctx: CompetitionContext & { sourceUrl?: string }): Promise<DiscoveryResult> {
   const season = ctx.season || '2024-25';
+
+  // Optional: pre-scrape the official source with Firecrawl
+  let scrapedContext = '';
+  if (ctx.sourceUrl) {
+    const markdown = await firecrawlScrape(ctx.sourceUrl);
+    if (markdown) {
+      scrapedContext = `\n\nOFFICIAL SOURCE CONTENT (from ${ctx.sourceUrl}):\n${markdown.slice(0, 6000)}\n\nUse this content as primary data source. Cross-reference with your training knowledge.`;
+      console.log('[firecrawl] scraped', ctx.sourceUrl, 'chars:', markdown.length);
+    }
+  }
 
   const systemPrompt = `Act as the Clubera Football Mapping Engine.
 
@@ -64,9 +101,9 @@ THE MOST CRITICAL RULE: Do not invent missing data. Every field must be sourced,
 
 Output ONLY a JSON object — no markdown, no backticks, no explanation.`;
 
-  const userPrompt = `Map the competition: ${ctx.competition} of ${ctx.association}, ${ctx.country} — season ${season}.
+  const userPrompt = `Map the competition: ${ctx.competition} of ${ctx.association}, ${ctx.country} — season ${season}.${scrapedContext}
 
-Use your training knowledge to list the clubs that participate (or have recently participated) in this competition. Do NOT make up clubs — if you are not sure, use a lower confidence_score. Focus ONLY on club names and cities.
+Use your training knowledge${scrapedContext ? ' AND the official source content above' : ''} to list the clubs that participate (or have recently participated) in this competition. Do NOT make up clubs — if you are not sure, use a lower confidence_score. Focus ONLY on club names and cities.
 
 Return ONLY this JSON (no backticks, no markdown):
 {
@@ -252,7 +289,8 @@ Return ONLY this JSON (no backticks, no markdown):
 }
 
 export async function POST(req: NextRequest) {
-  const ctx: CompetitionContext = await req.json();
+  const body = await req.json();
+  const ctx: CompetitionContext & { sourceUrl?: string } = body;
 
   if (!ctx.country || !ctx.association || !ctx.competition) {
     return new Response(JSON.stringify({ error: 'Missing context fields' }), { status: 400, headers: { 'Content-Type': 'application/json' } });

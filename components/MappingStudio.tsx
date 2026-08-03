@@ -67,6 +67,10 @@ export default function MappingStudio() {
   // Club detail modal
   const [selectedClub, setSelectedClub] = useState<DiscoveredClub | null>(null);
 
+  // Import statuses per club name
+  const [importStatuses, setImportStatuses] = useState<Record<string, 'idle' | 'loading' | 'success' | 'exists' | 'duplicate' | 'error'>>({});
+  const [importMessages, setImportMessages] = useState<Record<string, string>>({});
+
   // Save status
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
 
@@ -223,13 +227,32 @@ export default function MappingStudio() {
         .then(r => {
           if (r.ok) {
             setSaveStatus('saved');
-            // Refresh history
             fetch('/api/history').then(h => h.json()).then(d => setHistory(d.items ?? [])).catch(() => {});
           } else {
             setSaveStatus('error');
           }
         })
         .catch(() => setSaveStatus('error'));
+
+      // Auto-check which clubs already exist in Clubera
+      if (data.clubs.length > 0) {
+        const names = data.clubs.map(c => c.name).join('|');
+        fetch(`/api/import-to-clubera?names=${encodeURIComponent(names)}&countryCode=${ctx.countryCode}`)
+          .then(r => r.json())
+          .then((existing: Record<string, string | null>) => {
+            const statuses: Record<string, 'idle' | 'exists'> = {};
+            const messages: Record<string, string> = {};
+            Object.entries(existing).forEach(([name, status]) => {
+              if (status) {
+                statuses[name] = 'exists';
+                messages[name] = `Υπάρχει ήδη (${status})`;
+              }
+            });
+            setImportStatuses(prev => ({ ...prev, ...statuses }));
+            setImportMessages(prev => ({ ...prev, ...messages }));
+          })
+          .catch(() => {});
+      }
     } catch (err) {
       const msg = err instanceof Error
         ? (err.name === 'AbortError' ? 'Timeout — δοκίμασε ξανά.' : err.message)
@@ -253,15 +276,57 @@ export default function MappingStudio() {
     setGuidedStep(1);
     setDiscoverPhase('idle');
     setClubStatuses({});
+    setImportStatuses({});
+    setImportMessages({});
     setExpertPhase('context');
     setSaveStatus('idle');
   }
 
+  async function importClub(club: DiscoveredClub) {
+    const name = club.name;
+    if (importStatuses[name] === 'loading' || importStatuses[name] === 'success') return;
+    setImportStatuses(prev => ({ ...prev, [name]: 'loading' }));
+    try {
+      const ctx = buildContext();
+      const res = await fetch('/api/import-to-clubera', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          discoveredClub: { ...club, countryCode: countryCode || ctx?.countryCode },
+          context: ctx ? { competition: ctx.competition, association: ctx.association, season: ctx.season, competitionId } : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (data.exists) {
+        setImportStatuses(prev => ({ ...prev, [name]: 'exists' }));
+        setImportMessages(prev => ({ ...prev, [name]: data.message ?? 'Υπάρχει ήδη' }));
+      } else if (data.success) {
+        if (data.duplicateFlag) {
+          setImportStatuses(prev => ({ ...prev, [name]: 'duplicate' }));
+          setImportMessages(prev => ({ ...prev, [name]: `Προστέθηκε (⚠ πιθανό duplicate)` }));
+        } else {
+          setImportStatuses(prev => ({ ...prev, [name]: 'success' }));
+          setImportMessages(prev => ({ ...prev, [name]: `Προστέθηκε${data.playersFound ? ` · ${data.playersFound} παίκτες` : ''}` }));
+        }
+      } else {
+        setImportStatuses(prev => ({ ...prev, [name]: 'error' }));
+        setImportMessages(prev => ({ ...prev, [name]: 'Σφάλμα' }));
+      }
+    } catch {
+      setImportStatuses(prev => ({ ...prev, [name]: 'error' }));
+      setImportMessages(prev => ({ ...prev, [name]: 'Σφάλμα' }));
+    }
+  }
+
   function approveClub(name: string) {
     setClubStatuses(prev => ({ ...prev, [name]: 'mapped' }));
+    const clubId = `${countryCode.toLowerCase()}-${name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')}`;
+    fetch('/api/club-status', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clubId, status: 'verified' }) }).catch(() => {});
   }
   function rejectClub(name: string) {
     setClubStatuses(prev => ({ ...prev, [name]: 'archived' }));
+    const clubId = `${countryCode.toLowerCase()}-${name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')}`;
+    fetch('/api/club-status', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ clubId, status: 'archived' }) }).catch(() => {});
   }
   function approveAll() {
     if (!result) return;
@@ -710,6 +775,7 @@ export default function MappingStudio() {
                             <th className="text-left p-3 text-xs font-bold text-white/40 tracking-widest">CONFIDENCE</th>
                             <th className="text-left p-3 text-xs font-bold text-white/40 tracking-widest">STATUS</th>
                             <th className="text-left p-3 text-xs font-bold text-white/40 tracking-widest">ACTION</th>
+                            <th className="text-left p-3 text-xs font-bold text-white/40 tracking-widest">CLUBERA</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -755,6 +821,30 @@ export default function MappingStudio() {
                                       Reject
                                     </button>
                                   </div>
+                                </td>
+                                <td className="p-3">
+                                  {importStatuses[club.name] === 'success' ? (
+                                    <span className="text-[10px] text-[#22c55e] font-semibold">✓ {importMessages[club.name]}</span>
+                                  ) : importStatuses[club.name] === 'duplicate' ? (
+                                    <span className="text-[10px] text-orange-400 font-semibold">⚠ {importMessages[club.name]}</span>
+                                  ) : importStatuses[club.name] === 'exists' ? (
+                                    <span className="text-[10px] text-yellow-400">⚠ {importMessages[club.name]}</span>
+                                  ) : importStatuses[club.name] === 'error' ? (
+                                    <span className="text-[10px] text-red-400">✗ Σφάλμα</span>
+                                  ) : (
+                                    <button
+                                      onClick={() => importClub(club)}
+                                      disabled={importStatuses[club.name] === 'loading'}
+                                      className="flex items-center gap-1 text-[10px] font-semibold px-2 py-1 rounded-lg bg-blue-500/15 text-blue-400 hover:bg-blue-500/25 disabled:opacity-40 transition-colors border border-blue-500/20"
+                                    >
+                                      {importStatuses[club.name] === 'loading' ? (
+                                        <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>
+                                      ) : (
+                                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M12 4v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg>
+                                      )}
+                                      Import
+                                    </button>
+                                  )}
                                 </td>
                               </tr>
                             );
@@ -969,7 +1059,7 @@ function StatusBadge({ status }: { status: EntityStatus }) {
 function StepHeader({ num, title, subtitle }: { num: number; title: string; subtitle: string }) {
   return (
     <div className="mb-5">
-      <p className="text-xs text-white/30 font-bold tracking-widest mb-1">STEP {num} OF 8</p>
+      <p className="text-xs text-white/30 font-bold tracking-widest mb-1">STEP {num} OF 7</p>
       <h2 className="text-lg font-bold">{title}</h2>
       <p className="text-sm text-white/50 mt-0.5">{subtitle}</p>
     </div>

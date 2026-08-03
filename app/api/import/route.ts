@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     for (const club of clubs) {
       const clubId = `${context.countryCode.toLowerCase()}-${club.name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')}`;
       clubIds[club.name] = clubId;
-      const clubRef = db.collection('clubs').doc(clubId);
+      const clubRef = db.collection('reference_clubs').doc(clubId);
       batch.set(clubRef, {
         name: club.name,
         shortName: club.shortName ?? null,

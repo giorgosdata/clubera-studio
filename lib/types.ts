@@ -106,7 +106,18 @@ export type ViewType =
   | 'quality'
   | 'map'
   | 'analytics'
-  | 'settings';
+  | 'settings'
+  | 'pilot'
+  | 'hierarchy'
+  | 'people'
+  | 'audit'
+  | 'claims'
+  | 'sources'
+  | 'roles'
+  | 'matches'
+  | 'standings'
+  | 'mapper'
+  | 'club-manager';
 
 export interface GlobalStats {
   countries: number;

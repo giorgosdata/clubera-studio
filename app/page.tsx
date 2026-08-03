@@ -13,6 +13,18 @@ import GlobalMap from '@/components/GlobalMap';
 import AnalyticsDashboard from '@/components/AnalyticsDashboard';
 import SettingsPage from '@/components/SettingsPage';
 import SearchModal from '@/components/SearchModal';
+import SearchClubModal from '@/components/SearchClubModal';
+import PilotDashboard from '@/components/PilotDashboard';
+import HierarchyBrowser from '@/components/HierarchyBrowser';
+import PeopleGraph from '@/components/PeopleGraph';
+import AuditHistory from '@/components/AuditHistory';
+import ClubClaimsPanel from '@/components/ClubClaimsPanel';
+import SourceRegistry from '@/components/SourceRegistry';
+import RolesManager from '@/components/RolesManager';
+import MatchesManager from '@/components/MatchesManager';
+import StandingsManager from '@/components/StandingsManager';
+import FootballMapperAgent from '@/components/FootballMapperAgent';
+import ClubManagerAgent from '@/components/ClubManagerAgent';
 
 const VIEW_META: Record<ViewType, { title: string; subtitle: string }> = {
   dashboard: {
@@ -47,6 +59,50 @@ const VIEW_META: Record<ViewType, { title: string; subtitle: string }> = {
     title: 'Analytics',
     subtitle: 'Data growth and discovery metrics',
   },
+  hierarchy: {
+    title: 'Hierarchy Browser',
+    subtitle: 'Country → Federation → Association → League → Club',
+  },
+  people: {
+    title: 'People Graph',
+    subtitle: 'Πρόσωπα, ρόλοι & ιστορικό στην ιεραρχία',
+  },
+  audit: {
+    title: 'Audit History',
+    subtitle: 'Ιστορικό εγκρίσεων, απορρίψεων & αλλαγών',
+  },
+  claims: {
+    title: 'Club Claims',
+    subtitle: 'Αιτήματα ανάληψης συλλόγου από χρήστες',
+  },
+  sources: {
+    title: 'Source Registry',
+    subtitle: 'Προέλευση & εμπιστοσύνη δεδομένων ανά σύλλογο',
+  },
+  roles: {
+    title: 'Roles & Permissions',
+    subtitle: 'Διαχείριση ρόλων χρηστών: Super Admin → Country Admin → Assoc Admin → Club Admin → Fan',
+  },
+  matches: {
+    title: 'Matches',
+    subtitle: 'Διαχείριση αγώνων — αποτελέσματα, live score, ρόστερ',
+  },
+  standings: {
+    title: 'Βαθμολογία',
+    subtitle: 'Βαθμολογίες ανά διοργάνωση & όμιλο — Groups, Standings, Zones',
+  },
+  mapper: {
+    title: 'Football Mapper Agent',
+    subtitle: 'Αυτόνομος AI agent — χαρτογραφεί χώρες, ενώσεις & ομάδες από επίσημες πηγές',
+  },
+  'club-manager': {
+    title: 'Club Manager AI',
+    subtitle: 'Εντοπίζει ελλιπή στοιχεία συλλόγων & προτείνει συμπλήρωση μέσω AI',
+  },
+  pilot: {
+    title: 'ΕΠΣ Αθηνών Pilot',
+    subtitle: 'Δοκιμαστικό mapping ΕΠΣ Αθηνών',
+  },
   settings: {
     title: 'Settings',
     subtitle: 'Configuration and user preferences',
@@ -65,6 +121,7 @@ function SearchIcon() {
 export default function Page() {
   const [view, setView] = useState<ViewType>('dashboard');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [selectedClub, setSelectedClub] = useState<{ id: string; name: string } | null>(null);
 
   const { title, subtitle } = VIEW_META[view];
 
@@ -86,6 +143,28 @@ export default function Page() {
         return <GlobalMap />;
       case 'analytics':
         return <AnalyticsDashboard />;
+      case 'hierarchy':
+        return <HierarchyBrowser />;
+      case 'people':
+        return <PeopleGraph />;
+      case 'audit':
+        return <AuditHistory />;
+      case 'claims':
+        return <ClubClaimsPanel />;
+      case 'sources':
+        return <SourceRegistry />;
+      case 'roles':
+        return <RolesManager />;
+      case 'matches':
+        return <MatchesManager />;
+      case 'standings':
+        return <StandingsManager />;
+      case 'mapper':
+        return <FootballMapperAgent />;
+      case 'club-manager':
+        return <ClubManagerAgent />;
+      case 'pilot':
+        return <PilotDashboard />;
       case 'settings':
         return <SettingsPage />;
       default:
@@ -128,7 +207,19 @@ export default function Page() {
         <main className="flex-1 overflow-y-auto p-3 md:p-6 pb-20 md:pb-6">{renderView()}</main>
       </div>
 
-      {searchOpen && <SearchModal onClose={() => setSearchOpen(false)} />}
+      {searchOpen && (
+        <SearchModal
+          onClose={() => setSearchOpen(false)}
+          onClubSelect={(id, name) => { setSearchOpen(false); setSelectedClub({ id, name }); }}
+        />
+      )}
+      {selectedClub && (
+        <SearchClubModal
+          clubId={selectedClub.id}
+          clubName={selectedClub.name}
+          onClose={() => setSelectedClub(null)}
+        />
+      )}
     </div>
   );
 }

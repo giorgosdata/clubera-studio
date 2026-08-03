@@ -73,6 +73,9 @@ export default function CountryDashboard({ onNavigate }: Props) {
   const [search, setSearch] = useState('');
   const [stats, setStats] = useState<CountryStats | null>(null);
   const [loading, setLoading] = useState(false);
+  const [notes, setNotes] = useState('');
+  const [notesSaving, setNotesSaving] = useState(false);
+  const [notesSaved, setNotesSaved] = useState(false);
 
   const filteredCountries = useMemo(() => {
     const q = search.toLowerCase();
@@ -81,6 +84,15 @@ export default function CountryDashboard({ onNavigate }: Props) {
       (c) => c.name.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
     );
   }, [search]);
+
+  useEffect(() => {
+    setNotes('');
+    setNotesSaved(false);
+    fetch(`/api/country-notes?code=${activeCode}`)
+      .then((r) => r.json())
+      .then((d) => setNotes(d.text ?? ''))
+      .catch(() => {});
+  }, [activeCode]);
 
   useEffect(() => {
     setStats(null);
@@ -259,8 +271,34 @@ export default function CountryDashboard({ onNavigate }: Props) {
 
           {/* Executive Notes */}
           <div className="border-t border-white/10 px-6 py-5">
-            <p className="text-xs font-bold text-white/40 tracking-widest mb-3">EXECUTIVE NOTES</p>
-            <p className="text-sm text-white/30 italic">No notes yet.</p>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs font-bold text-white/40 tracking-widest">EXECUTIVE NOTES</p>
+              {notesSaved && <span className="text-xs text-green-400">✓ Saved</span>}
+            </div>
+            <textarea
+              value={notes}
+              onChange={(e) => { setNotes(e.target.value); setNotesSaved(false); }}
+              placeholder="Add notes about this country pack…"
+              rows={3}
+              className="w-full bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/20 outline-none focus:border-white/20 resize-none"
+            />
+            <button
+              disabled={notesSaving}
+              onClick={() => {
+                setNotesSaving(true);
+                fetch('/api/country-notes', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ code: activeCode, text: notes }),
+                })
+                  .then(() => setNotesSaved(true))
+                  .catch(() => {})
+                  .finally(() => setNotesSaving(false));
+              }}
+              className="mt-2 px-4 py-1.5 bg-white/10 hover:bg-white/15 disabled:opacity-40 rounded-lg text-xs text-white/70 transition-colors"
+            >
+              {notesSaving ? 'Saving…' : 'Save Notes'}
+            </button>
           </div>
 
           {/* Action footer */}

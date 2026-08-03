@@ -100,6 +100,111 @@ function IconGear() {
   );
 }
 
+function IconBeaker() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M6 1v5.5L2.5 13a1 1 0 00.9 1.5h9.2a1 1 0 00.9-1.5L10 6.5V1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M5 1h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="6" cy="11" r="0.75" fill="currentColor" />
+      <circle cx="9" cy="12.5" r="0.75" fill="currentColor" />
+    </svg>
+  );
+}
+
+function IconPeople() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="6" cy="5" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M1 14c0-2.76 2.24-5 5-5s5 2.24 5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="12" cy="5" r="1.8" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M15 13c0-1.93-1.34-3.56-3.17-3.93" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IconClipboard() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="3" y="2" width="10" height="12" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M6 2v1a1 1 0 001 1h2a1 1 0 001-1V2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M5.5 7h5M5.5 10h3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IconTag() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8.5 1.5L14 7l-6 6.5-5.5-5.5V2.5h5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <circle cx="5" cy="5" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+function IconShield() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M8 1.5L2.5 4v4.5C2.5 11.5 5 13.5 8 15c3-1.5 5.5-3.5 5.5-6.5V4L8 1.5z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M5.5 8.5L7 10l3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function IconKey() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="6" cy="6.5" r="3.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M8.5 9l5 5M11 11.5l1.5 1.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function IconTrophy() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4 2h8v5a4 4 0 01-8 0V2z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/>
+      <path d="M4 4H2a2 2 0 002 3M12 4h2a2 2 0 01-2 3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+      <path d="M8 10v3M5.5 13h5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+    </svg>
+  );
+}
+
+function IconRobot() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2" y="5" width="12" height="9" rx="2" stroke="currentColor" strokeWidth="1.5"/>
+      <path d="M8 2v3M6 2h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
+      <circle cx="5.5" cy="9" r="1" fill="currentColor"/>
+      <circle cx="10.5" cy="9" r="1" fill="currentColor"/>
+      <path d="M5.5 11.5h5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round"/>
+    </svg>
+  );
+}
+
+function IconCalendar() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1.5" y="3" width="13" height="11.5" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M5 1.5V4M11 1.5V4M1.5 7h13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <rect x="4.5" y="9" width="2" height="2" rx="0.5" fill="currentColor" />
+      <rect x="7" y="9" width="2" height="2" rx="0.5" fill="currentColor" />
+      <rect x="9.5" y="9" width="2" height="2" rx="0.5" fill="currentColor" />
+    </svg>
+  );
+}
+
+function IconSitemap() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="5.5" y="1" width="5" height="3.5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="1" y="11.5" width="4" height="3.5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="6" y="11.5" width="4" height="3.5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="11" y="11.5" width="4" height="3.5" rx="1" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M8 4.5v3M8 7.5H3v4M8 7.5h5v4M8 7.5v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 const NAV_ITEMS: NavItem[] = [
   { view: 'dashboard', label: 'Dashboard', icon: <IconGrid /> },
   { view: 'mapping', label: 'Mapping Studio', icon: <IconMapPin /> },
@@ -109,6 +214,17 @@ const NAV_ITEMS: NavItem[] = [
   { view: 'quality', label: 'Quality Center', icon: <IconShieldCheck /> },
   { view: 'map', label: 'Global Map', icon: <IconGlobe /> },
   { view: 'analytics', label: 'Analytics', icon: <IconBarChart /> },
+  { view: 'hierarchy', label: 'Hierarchy Browser', icon: <IconSitemap /> },
+  { view: 'people', label: 'People Graph', icon: <IconPeople /> },
+  { view: 'audit', label: 'Audit History', icon: <IconClipboard /> },
+  { view: 'claims', label: 'Club Claims', icon: <IconShield /> },
+  { view: 'sources', label: 'Source Registry', icon: <IconTag /> },
+  { view: 'roles', label: 'Roles & Permissions', icon: <IconKey /> },
+  { view: 'matches', label: 'Matches', icon: <IconCalendar /> },
+  { view: 'standings', label: 'Βαθμολογία', icon: <IconTrophy /> },
+  { view: 'mapper', label: 'Football Mapper', icon: <IconRobot /> },
+  { view: 'club-manager', label: 'Club Manager AI', icon: <IconRobot /> },
+  { view: 'pilot', label: 'ΕΠΣ Αθηνών Pilot', icon: <IconBeaker /> },
   { view: 'settings', label: 'Settings', icon: <IconGear /> },
 ];
 
